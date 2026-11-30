@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Store Recovery Check Sheet — Basko City Mall</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <style>
+    * { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body { background-color: #0f172a; display: flex; justify-content: center; margin: 0; }
+    .phone-frame {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100vh;
+      background-color: #f8fafc;
+      position: relative;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+      padding-bottom: 88px;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .task-marquee-wrap { overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+    .task-marquee-wrap::-webkit-scrollbar { display: none; }
+    .ring-transition { transition: stroke-dashoffset 0.5s ease; }
+  </style>
+</head>
+<body>
+  <div class="phone-frame" id="appMain">
+    <!-- HEADER & VISUAL DASHBOARD -->
+    <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-red-600 flex items-center justify-center font-extrabold text-sm shadow-md">SR</div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-red-400">UNIQLO Basko City Mall</span>
+              <span id="liveBadge" class="inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> <span id="liveText">READY</span>
+              </span>
+            </div>
+            <h1 class="text-sm font-extrabold leading-tight">Store Recovery • DL: 6 Dec 2026</h1>
+          </div>
+        </div>
+        <button onclick="manualSync()" title="Refresh Data" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-200 active:scale-95 transition">
+          <svg id="syncIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </button>
+      </div>
+
+      <!-- DUAL PROGRESS RING & TIMELINE BAR CHART -->
+      <div class="grid grid-cols-12 gap-2.5 bg-white/5 border border-white/10 rounded-2xl p-3">
+        <div class="col-span-5 flex flex-col items-center justify-center border-r border-white/10 pr-2">
+          <div class="relative w-20 h-20 flex items-center justify-center">
+            <svg class="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r="33" stroke="rgba(255,255,255,0.12)" stroke-width="6" fill="none" />
+              <circle id="ringPic" cx="40" cy="40" r="33" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" fill="none"
+                stroke-dasharray="207.3" stroke-dashoffset="207.3" class="ring-transition" />
+              <circle cx="40" cy="40" r="24" stroke="rgba(255,255,255,0.1)" stroke-width="6" fill="none" />
+              <circle id="ringMgr" cx="40" cy="40" r="24" stroke="#10b981" stroke-width="6" stroke-linecap="round" fill="none"
+                stroke-dasharray="150.8" stroke-dashoffset="150.8" class="ring-transition" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="mgrPctText" class="text-sm font-extrabold text-emerald-400 leading-none">0%</span>
+              <span class="text-[9px] text-slate-300 mt-0.5">Verified</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 mt-2 text-[10px]">
+            <span class="flex items-center gap-1 text-sky-300 font-semibold"><span class="w-2 h-2 rounded-full bg-sky-400"></span>PIC <b id="picCountBadge">0/36</b></span>
+            <span class="flex items-center gap-1 text-emerald-300 font-semibold"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>MGR <b id="mgrCountBadge">0/36</b></span>
+          </div>
+        </div>
+
+        <div class="col-span-7 flex flex-col justify-between pl-1">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Jadwal DL</span>
+            <span id="activeDateLabel" class="text-[10px] font-bold text-amber-400">Semua Tanggal</span>
+          </div>
+          <div id="miniChart" class="grid grid-cols-7 gap-1 items-end h-16 pt-2"></div>
+          <p class="text-[9px] text-slate-400 text-center mt-1">Tap batang tanggal untuk filter</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- STICKY FILTER & SEARCH BAR -->
+    <div class="sticky top-0 z-20 bg-slate-50/95 backdrop-blur-md px-3.5 pt-2.5 pb-2 border-b border-slate-200/80">
+      <div class="flex items-center gap-2 mb-2">
+        <div class="relative flex-1">
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="searchInput" type="text" placeholder="Cari task, nomor, atau komentar..." oninput="renderList()"
+            class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-slate-400 text-slate-700" />
+        </div>
+        <button id="sortBtn" onclick="toggleSort()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 active:scale-95 transition">
+          <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12m-9 6h6"/></svg>
+          <span id="sortLabel">DL Terdekat</span>
+        </button>
+      </div>
+
+      <div id="picFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-slate-200/60">
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <button onclick="setStatusFilter('all')" id="st-all" class="st-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-white shrink-0">Semua (36)</button>
+          <button onclick="setStatusFilter('pending')" id="st-pending" class="st-pill px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 shrink-0">Belum Selesai</button>
+          <button onclick="setStatusFilter('pic_done')" id="st-pic_done" class="st-pill px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 shrink-0">Butuh Verify</button>
+          <button onclick="setStatusFilter('verified')" id="st-verified" class="st-pill px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 shrink-0">Verified</button>
+        </div>
+        <span id="visibleCounter" class="text-[10px] font-bold text-slate-400 shrink-0 ml-1">36 item</span>
+      </div>
+    </div>
+
+    <!-- TASK CARDS LIST -->
+    <div id="taskList" class="px-3.5 pt-2.5 space-y-2"></div>
+
+    <!-- BOTTOM FLOATING ACTION BAR -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[460px] bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 flex items-center justify-between gap-2 z-30">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 font-extrabold text-xs shrink-0" id="bottomPct">0%</div>
+        <div class="min-w-0">
+          <p class="text-[11px] font-extrabold text-slate-800 leading-tight truncate" id="bottomSummary">0 Verified • 0 PIC</p>
+          <p class="text-[10px] text-slate-400 truncate" id="syncStatusText">Siap digunakan</p>
+        </div>
+      </div>
+      <button onclick="copyWhatsAppReport()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition text-white text-xs font-bold flex items-center gap-1.5 shadow-md shrink-0">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg>
+        Salin Report WA
+      </button>
+    </div>
+
+    <!-- HIDDEN FILE INPUT FOR CAMERA / GALLERY -->
+    <input type="file" id="photoInput" accept="image/*" class="hidden" onchange="handlePhotoSelected(event)" />
+
+    <!-- FULLSCREEN PHOTO LIGHTBOX -->
+    <div id="lightboxModal" class="fixed inset-0 z-50 bg-black/90 hidden flex-col items-center justify-center p-4" onclick="closeLightbox()">
+      <div class="w-full max-w-[440px] flex items-center justify-between text-white mb-3" onclick="event.stopPropagation()">
+        <span id="lightboxTitle" class="text-xs font-bold">Bukti Foto Task</span>
+        <div class="flex items-center gap-2">
+          <button id="lightboxDeleteBtn" onclick="deleteCurrentPhoto()" class="px-2.5 py-1 rounded-lg bg-rose-600 text-[11px] font-bold">Hapus Foto</button>
+          <button onclick="closeLightbox()" class="px-2.5 py-1 rounded-lg bg-white/15 text-[11px] font-bold">Tutup</button>
+        </div>
+      </div>
+      <img id="lightboxImg" src="" alt="Bukti Kerja" class="max-h-[75vh] max-w-full rounded-xl object-contain border border-white/20" onclick="event.stopPropagation()" />
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl hidden z-50 whitespace-nowrap"></div>
+  </div>
+
+<script>
+  const SUPABASE_URL = "https://ugiirsvwfmuazqjnfpsa.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_bQsz0vN5RdZSkpqykLrgVw_V6G_8TsB";
+  const STORAGE_BUCKET = "recovery-photos";
+
+  const TASKS = [
+    { id: 1, no: "1", cat: "In-Store MK Asset", text: "Membangun kembali meja presentasi berdasarkan Fall/Winter 2026 Visual Merchandise Strategy Guideline.", dl: "6-Dec", order: 7, pic: "Kono/Vera" },
+    { id: 2, no: "2", cat: "In-Store MK Asset", text: "Menyesuaikan I/G table atau area lain untuk ditempatkan meja display M's Casual Bottoms.", dl: "5-Dec", order: 6, pic: "Kono" },
+    { id: 3, no: "3", cat: "In-Store MK Asset", text: "Membangun kembali tampilan koleksi ini termasuk POP (atau sesuai POP dan poster) berdasarkan SKU dan stok toko (mendapatkan SKU yang tidak ter-cover dalam Standard Guideline).", dl: "5-Dec", order: 6, pic: "Annisa" },
+    { id: 4, no: "4", cat: "In-Store MK Asset", text: "Membangun kembali tampilan koleksi ini termasuk POP (atau sesuai POP dan poster) berdasarkan SKU dan stok toko (mendapatkan SKU yang tidak ter-cover dalam Standard Guideline) — Lanjutan.", dl: "5-Dec", order: 6, pic: "Annisa" },
+    { id: 5, no: "5", cat: "In-Store MK Asset", text: "Melakukan pengecekan MNQ styling guideline secara berkala pada periode transisi ini untuk menghindari penggunaan item MD & fragmented SKU pada display.", dl: "1-Dec", order: 2, pic: "Imel" },
+    { id: 6, no: "6", cat: "In-Store MK Asset", text: "Isu keamanan terkait peralatan dan pemasangan MNQ di sales floor (SF), serta proses penyimpanan di backroom (BR). Kerapihan aksesoris MNQ harus ditata ulang setelah periode sibuk.", dl: "3-Dec", order: 4, pic: "Ribka" },
+    { id: 7, no: "7", cat: "In-Store MK Asset", text: "(NEW) Memastikan untuk membuang seluruh asset terkait dengan Arigato Indonesia (POP, Poster, Panel, Easel, etc).", dl: "30-Nov", order: 1, pic: "Dea" },
+    { id: 8, no: "7", cat: "SKU Management", text: "Replenish (11 Januari) < 50Box & <5% SR box ratio (18 Januari) 0 Box & 0% SR box ratio.", dl: "6-Dec", order: 7, pic: "Wulung" },
+    { id: 9, no: "8", cat: "SKU Management", text: "SKU management di semua fixture dengan volume yang cukup serta facing warna (A rank).", dl: "6-Dec", order: 7, pic: "Kono" },
+    { id: 10, no: "9", cat: "SKU Management", text: "Cek kondisi seluruh waterfall, terutama area inner untuk damage/faulty.", dl: "4-Dec", order: 5, pic: "Rina" },
+    { id: 11, no: "10", cat: "SKU Management", text: "Cek keseluruhan SF untuk memastikan tidak ada tag jatuh. Terutama di kantong celana dan kolong fixtures (terutama toko WW).", dl: "4-Dec", order: 5, pic: "Kono" },
+    { id: 12, no: "11", cat: "Maintenance", text: "Semua masalah maintenance sudah dilaporkan melalui service channel dan sudah di-follow up, dan jadwal perbaikan sudah dikonfirmasi.", dl: "1-Dec", order: 2, pic: "Vera" },
+    { id: 13, no: "12", cat: "Maintenance", text: "Logo UNIQLO bersih, tidak rusak dan listrik berjalan baik (Seluruh lampu harus menyala). Dalam mall ataupun luar mall.", dl: "1-Dec", order: 2, pic: "Rina" },
+    { id: 14, no: "13", cat: "Maintenance", text: "Fixtures, shelves, tangga dan face out bars yang rusak di sales floor sudah diganti dan dibuang. Sendback ke warehouse dan jika dibutuhkan yang baru harap hubungi SOS dan IMD.", dl: "1-Dec", order: 2, pic: "Rina" },
+    { id: 15, no: "14", cat: "Cleanliness - Sales Floor", text: "Tambahkan required MH (minimal 10 MH/week untuk standard store dan 20 MH/week untuk large store) untuk cleaning di WPS selama masa recovery dan assigned dengan baik.", dl: "1-Dec", order: 2, pic: "Kono" },
+    { id: 16, no: "15", cat: "Cleanliness - Sales Floor", text: "Print CAD layout dan pisahkan cleaning secara zona (SF, CA, FR, BR) dan pastikan 100% selesai.", dl: "6-Dec", order: 7, pic: "Helwa/Olaf" },
+    { id: 17, no: "16", cat: "Cleanliness - Sales Floor", text: "Periksa dan hilangkan debu dari semua item di tumpukan belakang tables dan semua items hitam/putih, terutama bagian bawah setiap facing. Harap gunakan cleanliness check sheet dan buatlah SF yang bersih.", dl: "6-Dec", order: 7, pic: "Helwa/Olaf" },
+    { id: 18, no: "17", cat: "Cleanliness - Sales Floor", text: "Semua fixture side panel frame sticker dibuang dan bersih. Terutama bekas tape (3M).", dl: "6-Dec", order: 7, pic: "Helwa/Olaf" },
+    { id: 19, no: "18", cat: "Cleanliness - Sales Floor", text: "Semua fixture yang rusak diganti dan dibuang.", dl: "6-Dec", order: 7, pic: "Helwa/Olaf" },
+    { id: 20, no: "19", cat: "Cleanliness - Sales Floor", text: "Dinding luar toko bersih dan tidak rusak. Periksa dinding putih dari debu tak terlihat.", dl: "6-Dec", order: 7, pic: "Helwa/Olaf" },
+    { id: 21, no: "20", cat: "Cleanliness - Sales Floor", text: "(NEW) Lepas penutup meja kerja untuk display novelty KSS dan segera buang.", dl: "30-Nov", order: 1, pic: "Helwa/Olaf" },
+    { id: 22, no: "21", cat: "BOH Management", text: "Semua discrepancies sudah dilaporkan, diisi dengan baik dan diinvestigasi dengan data untuk hari-hari dengan discrepancies yang tinggi.", dl: "1-Dec", order: 2, pic: "Kono" },
+    { id: 23, no: "22", cat: "BOH Management", text: "Petty cash benar dan semua receipts sudah diinput dan dihitung.", dl: "1-Dec", order: 2, pic: "Kono" },
+    { id: 24, no: "23", cat: "BOH Management", text: "Investigasi stock management / Tidak ada in transit atau dalam status Investigation required. Ditandatangani, dikonfirmasi, serta sesuai dengan Delivery List.", dl: "6-Dec", order: 7, pic: "Vera/Wulung" },
+    { id: 25, no: "24", cat: "BOH Management", text: "Semua lost and found disimpan di tempat terkunci, terorganisir dan/atau di-handover kepada pihak mall sesuai aturan.", dl: "6-Dec", order: 7, pic: "Wulung" },
+    { id: 26, no: "25", cat: "BOH Management", text: "Tidak ada personal information documents yang tertinggal atau ter-ekspos.", dl: "30-Nov", order: 1, pic: "Vera" },
+    { id: 27, no: "26", cat: "BOH Management", text: "Tidak ada iPhone, iPad atau RFID handy terminal yang rusak.", dl: "1-Dec", order: 2, pic: "Wulung" },
+    { id: 28, no: "27", cat: "BOH Management", text: "Semua box sudah diorganisir sesuai divisi, tidak ada box yang ditumpuk lebih tinggi dari 1.8 M. Semua Shelf atau equipment tidak ditumpuk lebih tinggi dari 1.5 M.", dl: "6-Dec", order: 7, pic: "Wulung" },
+    { id: 29, no: "28", cat: "BOH Management", text: "Memastikan kotak akrilik, panel samping, slanted board dan MK asset spesial tertempel dengan rekat.", dl: "2-Dec", order: 3, pic: "Annisa" },
+    { id: 30, no: "29", cat: "BOH Management", text: "Memastikan pengaman shelve atas terpasang dengan benar.", dl: "2-Dec", order: 3, pic: "Wulung" },
+    { id: 31, no: "30", cat: "BOH Management", text: "Memeriksa dan mengganti stiker anti-tabrakan pada kaca salon dan stiker pemindaian aplikator pada kasir.", dl: "1-Dec", order: 2, pic: "Rina" },
+    { id: 32, no: "31", cat: "BOH Management", text: "Pembuangan dan pengembalian material yang tidak terpakai.", dl: "2-Dec", order: 3, pic: "Annisa" },
+    { id: 33, no: "32", cat: "BOH Management", text: "Periksa dan update harga Item Faulty apabila telah melewati masa tenggat.", dl: "4-Dec", order: 5, pic: "Rina" },
+    { id: 34, no: "33", cat: "BOH Management", text: "Situs web mall dan informasi toko di peta Google sudah benar. (Jika tidak benar, harap laporkan ke SOS).", dl: "30-Nov", order: 1, pic: "Kono" },
+    { id: 35, no: "34", cat: "BOH Management", text: "(NEW) Pastikan seluruh Novelty sudah habis didistribusikan dan buang semua MK asset yang berhubungan dengan KSS.", dl: "30-Nov", order: 1, pic: "Vera" },
+    { id: 36, no: "35", cat: "BOH Management", text: "(NEW) Rapikan Hapi Coat dan laundry bila diperlukan. Simpan didalam managers room cabinet.", dl: "30-Nov", order: 1, pic: "Rina" }
+  ];
+
+  const DATES = [
+    { key: "30-Nov", short: "30/11", order: 1 },
+    { key: "1-Dec", short: "01/12", order: 2 },
+    { key: "2-Dec", short: "02/12", order: 3 },
+    { key: "3-Dec", short: "03/12", order: 4 },
+    { key: "4-Dec", short: "04/12", order: 5 },
+    { key: "5-Dec", short: "05/12", order: 6 },
+    { key: "6-Dec", short: "06/12", order: 7 }
+  ];
+
+  const PICS = ["Semua", "Kono", "Vera", "Wulung", "Rina", "Annisa", "Helwa/Olaf", "Imel", "Ribka", "Dea"];
+
+  let sb = null;
+  let state = {};
+  let sortByDL = true;
+  let selectedDate = "ALL";
+  let selectedPic = "Semua";
+  let statusFilter = "all";
+  let expandedId = null;
+  let activeUploadTaskId = null;
+  let lightboxState = { taskId: null, photoIndex: null };
+  let commentDebounce = {};
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function loadLocalCache() {
+    try {
+      const saved = localStorage.getItem("sr_basko_v4_cache");
+      if (saved) state = JSON.parse(saved) || {};
+    } catch (e) {}
+  }
+
+  function saveLocalCache() {
+    try {
+      localStorage.setItem("sr_basko_v4_cache", JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function getItemState(id) {
+    if (!state[id]) {
+      state[id] = { pic_checked: false, pic_time: "", mgr_checked: false, mgr_time: "", comment: "", photos: [] };
+    }
+    if (!Array.isArray(state[id].photos)) state[id].photos = [];
+    return state[id];
+  }
+
+  function formatTimestamp() {
+    const now = new Date();
+    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const d = String(now.getDate()).padStart(2, "0");
+    const m = months[now.getMonth()];
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    return d + " " + m + ", " + hh + ":" + mm;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(function() { t.classList.add("hidden"); }, 2400);
+  }
+
+  function setStatusText(liveText, subText) {
+    if (liveText) document.getElementById("liveText").textContent = liveText;
+    if (subText) document.getElementById("syncStatusText").textContent = subText;
+  }
+
+  async function loadAllFromSupabase() {
+    if (!sb) return;
+    setStatusText("SYNC...", "Memuat data cloud...");
+    try {
+      const res = await sb.from("recovery_tasks").select("*");
+      if (res.error) {
+        setStatusText("LOKAL", "Mode offline (cek tabel Supabase)");
+        return;
+      }
+      if (Array.isArray(res.data)) {
+        res.data.forEach(function(row) {
+          state[row.task_id] = {
+            pic_checked: !!row.pic_checked,
+            pic_time: row.pic_time || "",
+            mgr_checked: !!row.mgr_checked,
+            mgr_time: row.mgr_time || "",
+            comment: row.comment || "",
+            photos: Array.isArray(row.photos) ? row.photos : []
+          };
+        });
+        saveLocalCache();
+      }
+      setStatusText("LIVE", "Tersinkronisasi ke Cloud");
+      renderDashboard();
+      renderPicFilters();
+      renderList();
+    } catch (e) {
+      setStatusText("LOKAL", "Mode offline");
+    }
+  }
+
+  async function upsertTaskToSupabase(id) {
+    saveLocalCache();
+    if (!sb) return;
+    const s = getItemState(id);
+    setStatusText("SAVING", "Menyimpan ke cloud...");
+    try {
+      const res = await sb.from("recovery_tasks").upsert({
+        task_id: id,
+        pic_checked: s.pic_checked,
+        pic_time: s.pic_time,
+        mgr_checked: s.mgr_checked,
+        mgr_time: s.mgr_time,
+        comment: s.comment,
+        photos: s.photos,
+        updated_at: new Date().toISOString()
+      });
+      if (res.error) {
+        setStatusText("LOKAL", "Tersimpan di HP");
+      } else {
+        setStatusText("LIVE", "Tersinkronisasi ke Cloud");
+      }
+    } catch (e) {
+      setStatusText("LOKAL", "Tersimpan di HP");
+    }
+  }
+
+  function subscribeRealtime() {
+    if (!sb) return;
+    try {
+      sb.channel("recovery_live_channel")
+        .on("postgres_changes", { event: "*", schema: "public", table: "recovery_tasks" }, function(payload) {
+          const row = payload.new;
+          if (row && row.task_id) {
+            state[row.task_id] = {
+              pic_checked: !!row.pic_checked,
+              pic_time: row.pic_time || "",
+              mgr_checked: !!row.mgr_checked,
+              mgr_time: row.mgr_time || "",
+              comment: row.comment || "",
+              photos: Array.isArray(row.photos) ? row.photos : []
+            };
+            saveLocalCache();
+            renderDashboard();
+            renderPicFilters();
+            if (document.activeElement && document.activeElement.tagName !== "INPUT") {
+              renderList();
+            }
+          }
+        })
+        .subscribe(function(status) {
+          if (status === "SUBSCRIBED") setStatusText("LIVE", "Tersinkronisasi ke Cloud");
+        });
+    } catch (e) {}
+  }
+
+  async function manualSync() {
+    const icon = document.getElementById("syncIcon");
+    icon.classList.add("animate-spin");
+    await loadAllFromSupabase();
+    setTimeout(function() { icon.classList.remove("animate-spin"); }, 500);
+    showToast("Data diperbarui");
+  }
+
+  async function togglePic(id, e) {
+    e.stopPropagation();
+    const s = getItemState(id);
+    s.pic_checked = !s.pic_checked;
+    if (s.pic_checked) {
+      s.pic_time = formatTimestamp();
+      showToast("Task #" + id + ": PIC Check (" + s.pic_time + ")");
+    } else {
+      s.pic_time = "";
+      s.mgr_checked = false;
+      s.mgr_time = "";
+    }
+    renderDashboard();
+    renderPicFilters();
+    renderList();
+    await upsertTaskToSupabase(id);
+  }
+
+  async function toggleMgr(id, e) {
+    e.stopPropagation();
+    const s = getItemState(id);
+    s.mgr_checked = !s.mgr_checked;
+    const nowStr = formatTimestamp();
+    if (s.mgr_checked) {
+      s.mgr_time = nowStr;
+      if (!s.pic_checked) {
+        s.pic_checked = true;
+        s.pic_time = nowStr;
+      }
+      showToast("Task #" + id + ": Verified Manager (" + s.mgr_time + ")");
+    } else {
+      s.mgr_time = "";
+    }
+    renderDashboard();
+    renderPicFilters();
+    renderList();
+    await upsertTaskToSupabase(id);
+  }
+
+  function updateComment(id, val) {
+    const s = getItemState(id);
+    s.comment = val;
+    saveLocalCache();
+    clearTimeout(commentDebounce[id]);
+    commentDebounce[id] = setTimeout(function() {
+      upsertTaskToSupabase(id);
+    }, 600);
+  }
+
+  function triggerPhotoUpload(id, e) {
+    e.stopPropagation();
+    activeUploadTaskId = id;
+    const input = document.getElementById("photoInput");
+    input.value = "";
+    input.click();
+  }
+
+  function handlePhotoSelected(e) {
+    const file = e.target.files[0];
+    if (!file || !activeUploadTaskId) return;
+    const taskId = activeUploadTaskId;
+    showToast("Memproses & mengunggah foto...");
+
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement("canvas");
+        const MAX_SIZE = 900;
+        let w = img.width;
+        let h = img.height;
+        if (w > h && w > MAX_SIZE) {
+          h = Math.round((h * MAX_SIZE) / w);
+          w = MAX_SIZE;
+        } else if (h > MAX_SIZE) {
+          w = Math.round((w * MAX_SIZE) / h);
+          h = MAX_SIZE;
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+
+        canvas.toBlob(async function(blob) {
+          if (!blob) return;
+          const timeNow = formatTimestamp();
+          if (sb) {
+            try {
+              const fileName = "task_" + taskId + "_" + Date.now() + ".jpg";
+              const upRes = await sb.storage.from(STORAGE_BUCKET).upload(fileName, blob, { contentType: "image/jpeg" });
+              if (!upRes.error) {
+                const pub = sb.storage.from(STORAGE_BUCKET).getPublicUrl(fileName);
+                const s = getItemState(taskId);
+                s.photos.push({ url: pub.data.publicUrl, path: fileName, time: timeNow });
+                expandedId = taskId;
+                renderList();
+                await upsertTaskToSupabase(taskId);
+                showToast("Foto bukti tersimpan di Cloud!");
+                return;
+              }
+            } catch (err) {}
+          }
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+          const s = getItemState(taskId);
+          s.photos.push({ url: dataUrl, path: "", time: timeNow });
+          expandedId = taskId;
+          saveLocalCache();
+          renderList();
+          showToast("Foto tersimpan di perangkat ini");
+        }, "image/jpeg", 0.72);
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openLightbox(taskId, idx, e) {
+    e.stopPropagation();
+    const s = getItemState(taskId);
+    const photo = s.photos[idx];
+    if (!photo) return;
+    const imgUrl = typeof photo === "string" ? photo : photo.url;
+    const imgTime = typeof photo === "string" ? "" : (photo.time || "");
+    lightboxState = { taskId: taskId, photoIndex: idx };
+    document.getElementById("lightboxImg").src = imgUrl;
+    document.getElementById("lightboxTitle").textContent = "Bukti Task #" + taskId + (imgTime ? " (" + imgTime + ")" : "");
+    const modal = document.getElementById("lightboxModal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  function closeLightbox() {
+    const modal = document.getElementById("lightboxModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  async function deleteCurrentPhoto() {
+    const taskId = lightboxState.taskId;
+    const photoIndex = lightboxState.photoIndex;
+    if (taskId === null || photoIndex === null) return;
+    const s = getItemState(taskId);
+    const target = s.photos[photoIndex];
+    if (sb && target && target.path) {
+      try { await sb.storage.from(STORAGE_BUCKET).remove([target.path]); } catch (e) {}
+    }
+    s.photos.splice(photoIndex, 1);
+    closeLightbox();
+    renderList();
+    await upsertTaskToSupabase(taskId);
+    showToast("Foto bukti dihapus");
+  }
+
+  function toggleExpand(id) {
+    expandedId = (expandedId === id) ? null : id;
+    renderList();
+  }
+
+  function toggleSort() {
+    sortByDL = !sortByDL;
+    document.getElementById("sortLabel").textContent = sortByDL ? "DL Terdekat" : "Urut No 1-36";
+    renderList();
+  }
+
+  function toggleDateFilter(dateKey) {
+    selectedDate = (selectedDate === dateKey) ? "ALL" : dateKey;
+    document.getElementById("activeDateLabel").textContent = selectedDate === "ALL" ? "Semua Tanggal" : "Filter: " + selectedDate;
+    renderDashboard();
+    renderList();
+  }
+
+  function setPicFilter(pic) {
+    selectedPic = pic;
+    renderPicFilters();
+    renderList();
+  }
+
+  function setStatusFilter(st) {
+    statusFilter = st;
+    document.querySelectorAll(".st-pill").forEach(function(btn) {
+      btn.className = "st-pill px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 shrink-0";
+    });
+    const activeBtn = document.getElementById("st-" + st);
+    if (activeBtn) {
+      activeBtn.className = "st-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-white shrink-0";
+    }
+    renderList();
+  }
+
+  function getDlBadgeStyle(dl) {
+    if (dl === "30-Nov") return "bg-rose-100 text-rose-700 border-rose-200";
+    if (dl === "1-Dec") return "bg-amber-100 text-amber-800 border-amber-200";
+    if (dl === "2-Dec" || dl === "3-Dec") return "bg-sky-100 text-sky-700 border-sky-200";
+    if (dl === "4-Dec" || dl === "5-Dec") return "bg-indigo-100 text-indigo-700 border-indigo-200";
+    return "bg-slate-200 text-slate-700 border-slate-300";
+  }
+
+  function renderDashboard() {
+    const total = TASKS.length;
+    let picDone = 0;
+    let mgrDone = 0;
+
+    TASKS.forEach(function(t) {
+      const s = getItemState(t.id);
+      if (s.pic_checked) picDone++;
+      if (s.mgr_checked) mgrDone++;
+    });
+
+    const mgrPct = Math.round((mgrDone / total) * 100);
+    const picCirc = 207.3;
+    const mgrCirc = 150.8;
+
+    document.getElementById("ringPic").style.strokeDashoffset = picCirc - (picDone / total) * picCirc;
+    document.getElementById("ringMgr").style.strokeDashoffset = mgrCirc - (mgrDone / total) * mgrCirc;
+    document.getElementById("mgrPctText").textContent = mgrPct + "%";
+    document.getElementById("picCountBadge").textContent = picDone + "/" + total;
+    document.getElementById("mgrCountBadge").textContent = mgrDone + "/" + total;
+    document.getElementById("bottomPct").textContent = mgrPct + "%";
+    document.getElementById("bottomSummary").textContent = mgrDone + " Verified • " + picDone + " PIC Done";
+
+    const chartEl = document.getElementById("miniChart");
+    const maxCount = 14;
+    chartEl.innerHTML = DATES.map(function(d) {
+      const dayTasks = TASKS.filter(function(t) { return t.dl === d.key; });
+      const count = dayTasks.length;
+      const done = dayTasks.filter(function(t) { return getItemState(t.id).mgr_checked; }).length;
+      const hTotal = Math.max(18, Math.round((count / maxCount) * 44));
+      const hDone = count > 0 ? Math.round((done / count) * hTotal) : 0;
+      const isSelected = selectedDate === d.key;
+
+      return '<button onclick="toggleDateFilter(\'' + d.key + '\')" class="flex flex-col items-center focus:outline-none">' +
+        '<span class="text-[8px] font-bold ' + (isSelected ? 'text-amber-300' : 'text-slate-400') + ' mb-0.5">' + count + '</span>' +
+        '<div class="w-4 rounded-t-md bg-white/15 relative overflow-hidden flex items-end ' + (isSelected ? 'ring-2 ring-amber-400' : '') + '" style="height:' + hTotal + 'px">' +
+          '<div class="w-full bg-emerald-400 transition-all duration-300" style="height:' + hDone + 'px"></div>' +
+        '</div>' +
+        '<span class="text-[8px] mt-1 font-bold ' + (isSelected ? 'text-amber-300' : 'text-slate-300') + '">' + d.short + '</span>' +
+      '</button>';
+    }).join("");
+  }
+
+  function renderPicFilters() {
+    const bar = document.getElementById("picFilterBar");
+    bar.innerHTML = PICS.map(function(pic) {
+      const count = pic === "Semua"
+        ? TASKS.length
+        : TASKS.filter(function(t) { return t.pic.toLowerCase().indexOf(pic.toLowerCase()) !== -1; }).length;
+      const active = selectedPic === pic;
+      return '<button onclick="setPicFilter(\'' + pic + '\')" ' +
+        'class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition flex items-center gap-1 ' +
+        (active ? 'bg-red-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200') + '">' +
+        '<span>' + esc(pic) + '</span>' +
+        '<span class="text-[9px] px-1 rounded-full ' + (active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500') + '">' + count + '</span>' +
+      '</button>';
+    }).join("");
+  }
+
+  function renderList() {
+    const q = document.getElementById("searchInput").value.toLowerCase().trim();
+    let list = TASKS.slice();
+
+    if (selectedDate !== "ALL") {
+      list = list.filter(function(t) { return t.dl === selectedDate; });
+    }
+    if (selectedPic !== "Semua") {
+      list = list.filter(function(t) { return t.pic.toLowerCase().indexOf(selectedPic.toLowerCase()) !== -1; });
+    }
+    if (statusFilter === "pending") {
+      list = list.filter(function(t) { return !getItemState(t.id).mgr_checked; });
+    } else if (statusFilter === "pic_done") {
+      list = list.filter(function(t) { return getItemState(t.id).pic_checked && !getItemState(t.id).mgr_checked; });
+    } else if (statusFilter === "verified") {
+      list = list.filter(function(t) { return getItemState(t.id).mgr_checked; });
+    }
+
+    if (q) {
+      list = list.filter(function(t) {
+        const cm = (getItemState(t.id).comment || "").toLowerCase();
+        return t.text.toLowerCase().indexOf(q) !== -1 ||
+          t.pic.toLowerCase().indexOf(q) !== -1 ||
+          String(t.id) === q ||
+          cm.indexOf(q) !== -1;
+      });
+    }
+
+    if (sortByDL) {
+      list.sort(function(a, b) { return a.order !== b.order ? a.order - b.order : a.id - b.id; });
+    } else {
+      list.sort(function(a, b) { return a.id - b.id; });
+    }
+
+    document.getElementById("visibleCounter").textContent = list.length + " item";
+    const container = document.getElementById("taskList");
+
+    if (list.length === 0) {
+      container.innerHTML = '<div class="text-center py-10 bg-white rounded-2xl border border-slate-200/80"><p class="text-xs font-bold text-slate-500">Tidak ada tugas yang sesuai filter</p></div>';
+      return;
+    }
+
+    container.innerHTML = list.map(function(t) {
+      const s = getItemState(t.id);
+      const isExpanded = expandedId === t.id;
+      const dlBadge = getDlBadgeStyle(t.dl);
+      const photoCount = s.photos ? s.photos.length : 0;
+
+      let cardBorder = "border-slate-200/90 bg-white";
+      if (s.mgr_checked) cardBorder = "border-emerald-300 bg-emerald-50/40";
+      else if (s.pic_checked) cardBorder = "border-sky-300 bg-sky-50/40";
+
+      const photosHtml = photoCount > 0
+        ? '<div class="grid grid-cols-3 gap-2">' + s.photos.map(function(p, idx) {
+            const pUrl = typeof p === "string" ? p : p.url;
+            const pTime = typeof p === "string" ? "" : (p.time || "");
+            return '<div onclick="openLightbox(' + t.id + ', ' + idx + ', event)" class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 cursor-pointer">' +
+              '<img src="' + esc(pUrl) + '" class="w-full h-full object-cover" />' +
+              (pTime ? '<span class="absolute bottom-0 inset-x-0 bg-black/65 text-white text-[8px] font-semibold px-1 py-0.5 truncate">' + esc(pTime) + '</span>' : '') +
+            '</div>';
+          }).join("") + '</div>'
+        : '<p class="text-[10px] text-slate-400 italic bg-slate-50 border border-slate-200/70 rounded-xl p-2 text-center">Belum ada foto bukti terlampir</p>';
+
+      return '<div class="rounded-2xl border ' + cardBorder + ' p-3 shadow-sm transition-all">' +
+        '<div class="flex items-center justify-between gap-1.5 mb-1.5" onclick="toggleExpand(' + t.id + ')">' +
+          '<div class="flex items-center gap-1.5 min-w-0">' +
+            '<span class="w-5 h-5 rounded-md bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">' + esc(t.no) + '</span>' +
+            '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border ' + dlBadge + ' shrink-0">' + esc(t.dl) + '</span>' +
+            '<span class="text-[10px] font-semibold text-slate-400 truncate">' + esc(t.cat) + '</span>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 shrink-0">' +
+            (photoCount > 0 ? '<span class="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-extrabold">📷 ' + photoCount + '</span>' : '') +
+            (s.comment ? '<span class="w-2 h-2 rounded-full bg-amber-500"></span>' : '') +
+            '<button class="text-slate-400 p-0.5">' +
+              '<svg class="w-3.5 h-3.5 transition-transform ' + (isExpanded ? 'rotate-180' : '') + '" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="task-marquee-wrap mb-2.5 cursor-pointer" onclick="toggleExpand(' + t.id + ')">' +
+          '<p class="text-[12.5px] font-semibold ' + (s.mgr_checked ? 'text-slate-500 line-through' : 'text-slate-800') + ' inline-block pr-6">' +
+            esc(t.text) +
+          '</p>' +
+        '</div>' +
+
+        '<div class="grid grid-cols-12 gap-1.5 pt-2 border-t border-slate-100">' +
+          '<button onclick="togglePic(' + t.id + ', event)" ' +
+            'class="col-span-5 py-1.5 px-2 rounded-xl border text-left flex items-center gap-1.5 transition active:scale-95 ' +
+            (s.pic_checked ? 'bg-sky-600 border-sky-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700') + '">' +
+            '<div class="w-4 h-4 rounded flex items-center justify-center shrink-0 ' + (s.pic_checked ? 'bg-white text-sky-600' : 'border border-slate-400 bg-white') + '">' +
+              (s.pic_checked ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>' : '') +
+            '</div>' +
+            '<div class="min-w-0 leading-tight">' +
+              '<span class="block text-[9px] font-extrabold uppercase tracking-wider ' + (s.pic_checked ? 'text-sky-100' : 'text-slate-400') + '">PIC: ' + esc(t.pic) + '</span>' +
+              '<span class="block text-[9px] font-bold truncate">' + (s.pic_checked ? esc(s.pic_time) : 'Belum Check') + '</span>' +
+            '</div>' +
+          '</button>' +
+
+          '<button onclick="toggleMgr(' + t.id + ', event)" ' +
+            'class="col-span-5 py-1.5 px-2 rounded-xl border text-left flex items-center gap-1.5 transition active:scale-95 ' +
+            (s.mgr_checked ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm' : 'bg-slate-50 border-slate-200 text-slate-700') + '">' +
+            '<div class="w-4 h-4 rounded flex items-center justify-center shrink-0 ' + (s.mgr_checked ? 'bg-white text-emerald-600' : 'border border-slate-400 bg-white') + '">' +
+              (s.mgr_checked ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>' : '') +
+            '</div>' +
+            '<div class="min-w-0 leading-tight">' +
+              '<span class="block text-[9px] font-extrabold uppercase tracking-wider ' + (s.mgr_checked ? 'text-emerald-100' : 'text-slate-400') + '">MGR Verify</span>' +
+              '<span class="block text-[9px] font-bold truncate">' + (s.mgr_checked ? esc(s.mgr_time) : 'Belum Verify') + '</span>' +
+            '</div>' +
+          '</button>' +
+
+          '<button onclick="triggerPhotoUpload(' + t.id + ', event)" ' +
+            'class="col-span-2 py-1.5 px-1 rounded-xl border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 flex flex-col items-center justify-center transition active:scale-95">' +
+            '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>' +
+            '<span class="text-[8.5px] font-extrabold mt-0.5">+Foto</span>' +
+          '</button>' +
+        '</div>' +
+
+        (isExpanded ? (
+          '<div class="mt-2.5 pt-2.5 border-t border-dashed border-slate-200 space-y-2.5">' +
+            '<div class="bg-slate-100/80 p-2.5 rounded-xl">' +
+              '<span class="text-[9px] font-extrabold uppercase text-slate-400 block mb-0.5">Detail Lengkap Task #' + esc(t.no) + '</span>' +
+              '<p class="text-xs text-slate-700 leading-relaxed">' + esc(t.text) + '</p>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2 text-[10px]">' +
+              '<div class="bg-sky-50 border border-sky-100 rounded-lg p-2">' +
+                '<span class="text-sky-600 font-bold block">Log PIC (' + esc(t.pic) + ')</span>' +
+                '<span class="text-slate-700 font-semibold">' + (s.pic_checked ? 'Selesai: ' + esc(s.pic_time) : 'Belum dikerjakan') + '</span>' +
+              '</div>' +
+              '<div class="bg-emerald-50 border border-emerald-100 rounded-lg p-2">' +
+                '<span class="text-emerald-600 font-bold block">Log Manager</span>' +
+                '<span class="text-slate-700 font-semibold">' + (s.mgr_checked ? 'Verified: ' + esc(s.mgr_time) : 'Menunggu pengecekan') + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="flex items-center justify-between mb-1">' +
+                '<span class="text-[10px] font-extrabold text-slate-500">Bukti Foto Hasil Kerja (' + photoCount + ')</span>' +
+                '<button onclick="triggerPhotoUpload(' + t.id + ', event)" class="text-[10px] font-bold text-indigo-600 underline">+ Tambah Foto</button>' +
+              '</div>' +
+              photosHtml +
+            '</div>' +
+            '<div>' +
+              '<label class="text-[10px] font-bold text-slate-500 block mb-1">Catatan / Action Plan:</label>' +
+              '<input type="text" value="' + esc(s.comment) + '" oninput="updateComment(' + t.id + ', this.value)" ' +
+                'placeholder="Tulis keterangan DPL/DWS atau kendala..." ' +
+                'class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-slate-500" />' +
+            '</div>' +
+          '</div>'
+        ) : '') +
+      '</div>';
+    }).join("");
+  }
+
+  function copyWhatsAppReport() {
+    const sorted = TASKS.slice().sort(function(a, b) { return a.order !== b.order ? a.order - b.order : a.id - b.id; });
+    const verifiedList = [];
+    const picOnlyList = [];
+    const notStartedList = [];
+
+    sorted.forEach(function(t) {
+      const s = getItemState(t.id);
+      if (s.mgr_checked) verifiedList.push({ t: t, s: s });
+      else if (s.pic_checked) picOnlyList.push({ t: t, s: s });
+      else notStartedList.push({ t: t, s: s });
+    });
+
+    const todayStr = formatTimestamp();
+    const lines = [
+      "STORE RECOVERY UPDATE - BASKO CITY MALL (DL: 6 DEC 2026)",
+      "Waktu Report: " + todayStr,
+      "Ringkasan Progres (" + TASKS.length + " Task):",
+      "- Sudah Dicek Manager (Verified): " + verifiedList.length + " task",
+      "- Sudah Centang PIC (Menunggu Verify): " + picOnlyList.length + " task",
+      "- Belum Digarap (Pending): " + notStartedList.length + " task",
+      ""
+    ];
+
+    lines.push("1. SUDAH DICEK MANAGER / VERIFIED (" + verifiedList.length + ")");
+    if (verifiedList.length === 0) {
+      lines.push("- Belum ada task yang diverifikasi");
+    } else {
+      verifiedList.forEach(function(item) {
+        const t = item.t, s = item.s;
+        const foto = s.photos && s.photos.length > 0 ? " | Foto: " + s.photos.length + " lampiran" : "";
+        const note = s.comment ? " | Note: " + s.comment : "";
+        lines.push("[VERIFIED] #" + t.no + " (" + t.dl + " | PIC: " + t.pic + ") - " + t.text.slice(0, 60) + "... (PIC: " + s.pic_time + " / MGR: " + s.mgr_time + foto + note + ")");
+      });
+    }
+
+    lines.push("");
+    lines.push("2. SUDAH CENTANG PIC / MENUNGGU VERIFY (" + picOnlyList.length + ")");
+    if (picOnlyList.length === 0) {
+      lines.push("- Tidak ada antrean verifikasi");
+    } else {
+      picOnlyList.forEach(function(item) {
+        const t = item.t, s = item.s;
+        const foto = s.photos && s.photos.length > 0 ? " | Foto: " + s.photos.length + " lampiran" : " | Tanpa foto";
+        const note = s.comment ? " | Note: " + s.comment : "";
+        lines.push("[PIC DONE] #" + t.no + " (" + t.dl + " | PIC: " + t.pic + ") - " + t.text.slice(0, 60) + "... (Selesai PIC: " + s.pic_time + foto + note + ")");
+      });
+    }
+
+    lines.push("");
+    lines.push("3. BELUM DIGARAP / PENDING PIC (" + notStartedList.length + ")");
+    if (notStartedList.length === 0) {
+      lines.push("- Semua task sudah dikerjakan");
+    } else {
+      notStartedList.forEach(function(item) {
+        const t = item.t, s = item.s;
+        const note = s.comment ? " | Note: " + s.comment : "";
+        lines.push("[PENDING] #" + t.no + " (" + t.dl + " | PIC: " + t.pic + ") - " + t.text.slice(0, 65) + "..." + note);
+      });
+    }
+
+    const text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function() {
+        showToast("Report WA berhasil disalin!");
+      }).catch(function() {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showToast("Report WA berhasil disalin!");
+  }
+
+  async function initApp() {
+    loadLocalCache();
+    renderDashboard();
+    renderPicFilters();
+    renderList();
+
+    if (window.supabase && window.supabase.createClient) {
+      try {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        await loadAllFromSupabase();
+        subscribeRealtime();
+      } catch (e) {
+        setStatusText("LOKAL", "Mode offline");
+      }
+    } else {
+      setStatusText("LOKAL", "Mode offline");
+    }
+  }
+
+  initApp();
+</script>
+</body>
+</html>
